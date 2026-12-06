@@ -1,0 +1,346 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SmokeCity RP</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: #101820;
+}
+#game { width: 100vw; height: 100dvh; }
+#hud {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  color: white;
+  background: #101820cc;
+  padding: 12px 16px;
+  border-radius: 12px;
+  pointer-events: none;
+}
+#hud strong { color: #43e6a1; font-size: 19px; }
+#controls {
+  position: absolute;
+  bottom: 25px;
+  left: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, 58px);
+  gap: 7px;
+}
+.control {
+  height: 58px;
+  border: 1px solid #ffffff66;
+  border-radius: 14px;
+  background: #152b3dcc;
+  color: white;
+  font-size: 24px;
+  touch-action: none;
+  user-select: none;
+}
+.control:active { background: #168b68; }
+#up { grid-column: 2; }
+#left { grid-column: 1; grid-row: 2; }
+#down { grid-column: 2; grid-row: 2; }
+#right { grid-column: 3; grid-row: 2; }
+#hint {
+  position: absolute;
+  bottom: 15px;
+  right: 12px;
+  color: white;
+  font-size: 11px;
+  background: #101820aa;
+  padding: 9px;
+  border-radius: 8px;
+}
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="hud">
+  <strong>SMOKECITY RP</strong><br>
+  <span>Welcome to the city</span><br>
+  <span id="status">Loading city...</span>
+</div>
+
+<div id="controls">
+  <button class="control" id="up">▲</button>
+  <button class="control" id="left">◀</button>
+  <button class="control" id="down">▼</button>
+  <button class="control" id="right">▶</button>
+</div>
+
+<div id="hint">Touch arrows to move</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const container = document.getElementById('game');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x91b8d5);
+scene.fog = new THREE.Fog(0x91b8d5, 65, 180);
+
+const camera = new THREE.PerspectiveCamera(
+  65, window.innerWidth / window.innerHeight, 0.1, 300
+);
+
+const renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+// LIGHTING
+scene.add(new THREE.HemisphereLight(0xffffff, 0x526070, 2));
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(-30, 60, 30);
+sun.castShadow = true;
+scene.add(sun);
+
+// MATERIALS
+const grass = new THREE.MeshStandardMaterial({color: 0x526d49});
+const road = new THREE.MeshStandardMaterial({color: 0x292d32});
+const pavement = new THREE.MeshStandardMaterial({color: 0x858585});
+const white = new THREE.MeshStandardMaterial({color: 0xffffff});
+const buildingColors = [
+  0x8c969e, 0xc3b9a5, 0x707d88, 0xa39c94, 0x596a77
+];
+
+// GROUND
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(220, 220),
+  grass
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.12;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// CITY BLOCKS AND ROADS
+function makeBox(x,y,z,w,h,d,material) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w,h,d), material
+  );
+  mesh.position.set(x,y,z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+
+// Roads
+for(let i=-2; i<=2; i++) {
+  makeBox(i*32, 0, 0, 12, 0.08, 210, road);
+  makeBox(0, 0, i*32, 210, 0.08, 12, road);
+}
+
+// Road markings
+for(let i=-2; i<=2; i++) {
+  for(let n=-9; n<=9; n++) {
+    makeBox(i*32, 0.06, n*11, 0.18, 0.02, 4, white);
+    makeBox(n*11, 0.06, i*32, 4, 0.02, 0.18, white);
+  }
+}
+
+// Buildings
+for(let x=-2; x<=2; x++) {
+  for(let z=-2; z<=2; z++) {
+    if(x===0 && z===0) continue;
+
+    const bx=x*32;
+    const bz=z*32;
+    const h=12+Math.random()*25;
+    const w=12+Math.random()*5;
+    const d=12+Math.random()*5;
+
+    const material = new THREE.MeshStandardMaterial({
+      color: buildingColors[
+        Math.floor(Math.random()*buildingColors.length)
+      ]
+    });
+
+    makeBox(bx, h/2, bz, w, h, d, material);
+
+    // Windows
+    const windowMat = new THREE.MeshStandardMaterial({
+      color: 0x9bd5e8,
+      emissive: 0x244050
+    });
+
+    for(let floor=1; floor<h/4; floor++) {
+      for(let side=-1; side<=1; side+=2) {
+        makeBox(
+          bx+side*(w/2+0.03),
+          floor*3,
+          bz,
+          0.08, 1.4, 2,
+          windowMat
+        );
+      }
+    }
+  }
+}
+
+// STREETLIGHTS
+for(let i=-2; i<=2; i++) {
+  for(let z=-2; z<=2; z++) {
+    if(i===0 && z===0) continue;
+    const x=i*32+8;
+    const p=z*32+8;
+    makeBox(x, 3, p, 0.18, 6, 0.18, white);
+    makeBox(x, 6, p-0.8, 1.5, 0.15, 0.15, white);
+  }
+}
+
+// PLAYER
+const player = new THREE.Group();
+
+const body = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.45,0.5,1.3,12),
+  new THREE.MeshStandardMaterial({color:0x168bdb})
+);
+body.position.y=0.95;
+body.castShadow=true;
+player.add(body);
+
+const head = new THREE.Mesh(
+  new THREE.SphereGeometry(0.35,16,16),
+  new THREE.MeshStandardMaterial({color:0xe6b68e})
+);
+head.position.y=1.85;
+head.castShadow=true;
+player.add(head);
+
+scene.add(player);
+player.position.set(0,0,0);
+
+// PARKED SPORTS CAR
+const car = new THREE.Group();
+
+const carBody = new THREE.Mesh(
+  new THREE.BoxGeometry(2.2,0.7,4.2),
+  new THREE.MeshStandardMaterial({color:0xc41f30, metalness:0.5, roughness:0.3})
+);
+carBody.position.y=0.7;
+car.add(carBody);
+
+const cabin = new THREE.Mesh(
+  new THREE.BoxGeometry(1.7,0.8,2),
+  new THREE.MeshStandardMaterial({color:0x243b50, metalness:0.4})
+);
+cabin.position.set(0,1.35,-0.2);
+car.add(cabin);
+
+const wheelMat = new THREE.MeshStandardMaterial({color:0x151515});
+for(const x of [-1,1]) {
+  for(const z of [-1.35,1.35]) {
+    const wheel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42,0.42,0.25,16),
+      wheelMat
+    );
+    wheel.rotation.z=Math.PI/2;
+    wheel.position.set(x,0.42,z);
+    car.add(wheel);
+  }
+}
+
+car.position.set(5,0,5);
+scene.add(car);
+
+// MOVEMENT CONTROLS
+const keys = {up:false,down:false,left:false,right:false};
+
+function bindButton(id,key) {
+  const button=document.getElementById(id);
+  button.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    keys[key]=true;
+    button.setPointerCapture(e.pointerId);
+  });
+  const stop=()=>keys[key]=false;
+  button.addEventListener('pointerup',stop);
+  button.addEventListener('pointercancel',stop);
+  button.addEventListener('lostpointercapture',stop);
+}
+
+bindButton('up','up');
+bindButton('down','down');
+bindButton('left','left');
+bindButton('right','right');
+
+window.addEventListener('keydown',e=>{
+  if(e.key==='ArrowUp'||e.key==='w')keys.up=true;
+  if(e.key==='ArrowDown'||e.key==='s')keys.down=true;
+  if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;
+  if(e.key==='ArrowRight'||e.key==='d')keys.right=true;
+});
+window.addEventListener('keyup',e=>{
+  if(e.key==='ArrowUp'||e.key==='w')keys.up=false;
+  if(e.key==='ArrowDown'||e.key==='s')keys.down=false;
+  if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;
+  if(e.key==='ArrowRight'||e.key==='d')keys.right=false;
+});
+
+document.getElementById('status').textContent='City loaded!';
+
+// GAME LOOP
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const delta=Math.min(clock.getDelta(),0.05);
+  const speed=9*delta;
+
+  if(keys.up) player.position.z-=speed;
+  if(keys.down) player.position.z+=speed;
+  if(keys.left) player.position.x-=speed;
+  if(keys.right) player.position.x+=speed;
+
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-95,95);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-95,95);
+
+  // Face direction of movement
+  if(keys.up)player.rotation.y=0;
+  if(keys.down)player.rotation.y=Math.PI;
+  if(keys.left)player.rotation.y=Math.PI/2;
+  if(keys.right)player.rotation.y=-Math.PI/2;
+
+  // Follow camera
+  const targetCamera = new THREE.Vector3(
+    player.position.x,
+    player.position.y+7,
+    player.position.z+11
+  );
+  camera.position.lerp(targetCamera,0.09);
+  camera.lookAt(
+    player.position.x,
+    player.position.y+1,
+    player.position.z
+  );
+
+  renderer.render(scene,camera);
+}
+
+camera.position.set(0,7,11);
+camera.lookAt(0,1,0);
+animate();
+
+// SCREEN RESIZING
+window.addEventListener('resize',()=>{
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
+</script>
+</body>
+</html>
